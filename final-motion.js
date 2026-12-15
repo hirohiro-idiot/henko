@@ -17,13 +17,17 @@ for(const name of Object.keys(clips)){
 }
 const available=name=>{let im=ready.get(name);return !!(im?.complete&&im.naturalWidth);};
 const srcFor=(name,still)=>still||!available(name)?posters[name]||null:base+name;
-// The same approved giant face is used in the dossier and event illustration.
-if(posters['window_face.webp']){A.portrait5=posters['window_face.webp'];A.death5=posters['window_face.webp'];}
+// Restore the exact original apparition (head AND hand), not the cropped V0.2 face.
+const originalWindow=A.glass||posters['window_face.webp'];
+if(originalWindow){A.portrait5=originalWindow;A.death5=originalWindow;}
 const css=document.createElement('style');css.textContent=`
 .bh-final-motion{position:absolute;z-index:2;pointer-events:none;object-fit:contain;transform:translate(-50%,-50%);filter:brightness(.78) saturate(.65) contrast(1.06) drop-shadow(1px 2px 2px #0008);animation:none!important;transition:none!important}
 .feed.lit .bh-final-motion{filter:brightness(1.35) saturate(.6)}.feed.offline .bh-final-motion{visibility:hidden}
 .feed.bh-final-active .poseframe,.feed.bh-final-active .motionmesh,.feed.bh-final-active .creature{visibility:hidden!important}
-.feed.bh-final-window .motionmesh{visibility:hidden!important}.feed.bh-final-window .windowghost{animation:none!important;transform:none!important;transition:none!important}
+.feed.bh-final-window .motionmesh{visibility:hidden!important}.feed.bh-final-window .windowghost{left:74%;top:17%;width:26%;height:44%;animation:none!important;transform:none!important;transition:none!important;filter:brightness(.92) saturate(.8);mask-image:linear-gradient(90deg,transparent,#000 5%,#000 98%,transparent);}
+#end[data-entity="5"] .story-frame .endart{background-size:contain!important;background-position:center!important;background-color:#000!important;animation:none!important;filter:none!important;transform:none!important}
+.bh-final-death.bh-window-original{animation:bhWindowApproach 2.88s ease-in-out both!important;transform-origin:center}
+@keyframes bhWindowApproach{0%{transform:scale(.97);filter:brightness(.65)}45%{transform:scale(1);filter:brightness(.92)}68%{transform:scale(1);filter:brightness(1.18)}78%{transform:scale(1);filter:brightness(.48)}100%{transform:scale(1);filter:brightness(0)}}
 .bh-final-death{position:absolute;inset:0;width:100%;height:100%;z-index:5;object-fit:contain;background:#000;pointer-events:none;animation:none!important;filter:none!important}
 .story-frame.bh-final-death-active .endart{animation:none!important}.story-frame.bh-final-death-active .attack-film{display:none!important}
 .story-frame.bh-final-death-done .bh-final-death{visibility:hidden}.story-frame.bh-final-death-done .endart{background-image:none!important;background-color:#000!important;animation:none!important}
@@ -31,11 +35,11 @@ const css=document.createElement('style');css.textContent=`
 function cleanFeed(el){el.classList.remove('bh-final-active','bh-final-window');el.querySelector('.bh-final-motion')?.remove();}
 function draw(el,c,m,room=false){
   if(room){
-    const g=el.querySelector('.windowghost');const src=g?srcFor('window_face.webp',reduce()):null;
+    const g=el.querySelector('.windowghost');const src=g?originalWindow:null;
     if(!g||!src){cleanFeed(el);return false;}
     el.classList.add('bh-final-window');
     if(g.dataset.finalSrc!==src){g.dataset.finalSrc=src;g.style.backgroundImage='url("'+src+'")';}
-    g.style.backgroundPosition='center';g.style.backgroundSize='cover';g.style.opacity='.97';g.style.visibility='visible';
+    g.style.backgroundPosition='center';g.style.backgroundSize='contain';g.style.backgroundRepeat='no-repeat';g.style.opacity='1';g.style.visibility='visible';
     return true;
   }
   if(!m||![1,8].includes(m.id)){cleanFeed(el);return false;}
@@ -62,6 +66,12 @@ function draw(el,c,m,room=false){
 let timer=null,token=0;
 function clearDeath(){token++;clearTimeout(timer);timer=null;document.querySelectorAll('.bh-final-death').forEach(n=>n.remove());document.querySelectorAll('.bh-final-death-active,.bh-final-death-done').forEach(n=>n.classList.remove('bh-final-death-active','bh-final-death-done'));}
 function death(id,frame){
+  if(id===5&&originalWindow&&!reduce()){
+    clearDeath();const serial=token;
+    const img=document.createElement('img');img.className='bh-final-death bh-window-original';img.alt='襲撃記録：'+M[id].name;frame.classList.add('bh-final-death-active');frame.append(img);
+    img.onload=()=>{if(serial!==token||!img.isConnected)return;timer=setTimeout(()=>{if(serial===token&&img.isConnected)frame.classList.add('bh-final-death-done');},2880);};
+    img.onerror=()=>{if(serial===token)clearDeath();};img.src=originalWindow;return true;
+  }
   const entry=deaths[id];if(!entry||reduce()||!available(entry[0]))return false;
   const [name,duration]=entry;clearDeath();const serial=token;
   const img=document.createElement('img');img.className='bh-final-death';img.alt='襲撃記録：'+M[id].name;frame.classList.add('bh-final-death-active');frame.append(img);

@@ -18,3 +18,8 @@ V2.3のゲームルール、監視UI、収集・チェックポイント、音�
 
 ## モーション資産
 motion/ 内の7本は承認済みWebPの原本。posters.js は軽減モーションおよびカメラサムネイル用の静止素材。
+
+### FINAL UI hotfix (2026-12-15)
+- CCTV monitor and event notice remain in a fixed viewport rail; only the lower controls scroll.
+- Restores the original `glass` apparition without cropping, including its event image and death presentation.
+- All other approved creature motion files, game logic and save keys are unchanged.

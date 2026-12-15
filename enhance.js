@@ -71,8 +71,9 @@ setInterval(meshFrame,100);
 // Keep V2 audio recovery and accessibility controls.
 function unlockAudio(test=false){if(!sound)return;initAudio();if(!audio)return;try{let b=audio.createBuffer(1,1,audio.sampleRate),n=audio.createBufferSource();n.buffer=b;n.connect(audio.destination);n.start();audio.resume().then(()=>{volume();if(test)tone(440,.25,.18,'triangle',0,440)}).catch(()=>{})}catch{}}
 for(let ev of ['pointerup','touchend'])document.addEventListener(ev,()=>{if(sound&&S?.running&&audio?.state!=='running')unlockAudio()}, {passive:true,capture:true});
-let ab=document.createElement('button');ab.textContent='音声復旧';ab.onclick=()=>{sound=true;unlockAudio(true);render();msg('テスト音が聞こえるか確認してください。');render()};$('mute').after(ab);
-let calm=document.createElement('button');calm.textContent='演出軽減';calm.onclick=()=>{let on=document.body.classList.toggle('calm');calm.textContent=on?'演出軽減 ON':'演出軽減';try{localStorage.setItem('bulkhead5-calm',on?'1':'0')}catch{}};$('pause').after(calm);try{if(localStorage.getItem('bulkhead5-calm')==='1'){document.body.classList.add('calm');calm.textContent='演出軽減 ON'}}catch{}
+// Audio recovery remains automatic on pointer/touch interaction; no manual recovery button.
+// The OS reduced-motion preference is still honored; no in-game toggle.
+document.body.classList.remove('calm');
 let oldInit=initAudio;initAudio=function(){oldInit();if(audio&&bed&&!bed.datasetV2){bed.datasetV2=true;for(let [hz,v] of [[145,.035],[192,.022],[285,.012]]){let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=hz;g.gain.value=v;o.connect(g).connect(bed);o.start()}}};
 $('door').onclick=()=>act('door');$('light').onclick=()=>act('light');$('alarm').onclick=()=>act('alarm');$('room').onclick=()=>goRoom();$('eventreturn').onclick=()=>goRoom(true);
 // Exposed only for deterministic visual regression tests.

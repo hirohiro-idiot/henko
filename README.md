@@ -23,3 +23,7 @@ motion/ 内の7本は承認済みWebPの原本。posters.js は軽減モーシ�
 - CCTV monitor and event notice remain in a fixed viewport rail; only the lower controls scroll.
 - Restores the original `glass` apparition without cropping, including its event image and death presentation.
 - All other approved creature motion files, game logic and save keys are unchanged.
+
+### Compact console (2026-12-15)
+- Prioritizes the three action buttons and all six camera thumbnails on compact portrait screens; monitor stays fixed above the independently scrolling controls.
+- Settings accordion below camera list contains volume and pause; start-screen audio choice and automatic audio recovery retained. OS reduced-motion preference retained.

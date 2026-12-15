@@ -69,13 +69,13 @@ function death(id,frame){
   if(id===5&&originalWindow&&!reduce()){
     clearDeath();const serial=token;
     const img=document.createElement('img');img.className='bh-final-death bh-window-original';img.alt='襲撃記録：'+M[id].name;frame.classList.add('bh-final-death-active');frame.append(img);
-    img.onload=()=>{if(serial!==token||!img.isConnected)return;timer=setTimeout(()=>{if(serial===token&&img.isConnected)frame.classList.add('bh-final-death-done');},2880);};
+    img.onload=()=>{if(serial!==token||!img.isConnected)return;window.BHSound?.syncDeath(id,true);timer=setTimeout(()=>{if(serial===token&&img.isConnected)frame.classList.add('bh-final-death-done');},2880);};
     img.onerror=()=>{if(serial===token)clearDeath();};img.src=originalWindow;return true;
   }
   const entry=deaths[id];if(!entry||reduce()||!available(entry[0]))return false;
   const [name,duration]=entry;clearDeath();const serial=token;
   const img=document.createElement('img');img.className='bh-final-death';img.alt='襲撃記録：'+M[id].name;frame.classList.add('bh-final-death-active');frame.append(img);
-  img.onload=()=>{if(serial!==token||!img.isConnected)return;clearTimeout(timer);timer=setTimeout(()=>{if(serial!==token||!img.isConnected)return;frame.classList.add('bh-final-death-done');},duration);};
+  img.onload=()=>{if(serial!==token||!img.isConnected)return;window.BHSound?.syncDeath(id,true);clearTimeout(timer);timer=setTimeout(()=>{if(serial!==token||!img.isConnected)return;frame.classList.add('bh-final-death-done');},duration);};
   img.onerror=()=>{if(serial===token)clearDeath();};
   // A unique URL restarts the animated WebP on each encounter; stop at the approved clip duration.
   img.src=base+name+'?incident='+Date.now()+'-'+serial;

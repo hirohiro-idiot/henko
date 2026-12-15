@@ -32,3 +32,6 @@ motion/ 内の7本は承認済みWebPの原本。posters.js は軽減モーシ�
 - Full-width 4:3 primary CCTV on portrait phones when height allows, keeping the action row visible; compact side-by-side thumbnail labels.
 - Event notification is a red lamp at the right edge of the status strip. No event name or countdown on CCTV; click the lamp to inspect in the control room. Existing sound clues remain.
 - Existing action sizes, fixed-monitor behavior, game rules and motion assets retained.
+
+### SOUND OVERHAUL
+22 locally bundled recordings and sound effects (see [audio credits](audio/CREDITS.md)); 24 individual cue and attack recipes. Dynamic background ambience, stage-based mix, camera-relative stereo, filtered reverb, mechanical action sounds and film-synchronized cues. Silent start preserved; legacy synthesized sound fallback on unavailable samples. No external audio requests.

@@ -1,4 +1,4 @@
-/* BULKHEAD ZERO / SOUND OVERHAUL 1.0
+/* BULKHEAD ZERO / SOUND OVERHAUL 1.1
  * Original CC0/CC BY source files: see audio/CREDITS.md.
  * All processing is local Web Audio. No external requests, no recording.
  */
@@ -6,6 +6,7 @@
 const files=["baby.wav","laugh.wav","bell.wav","switch.wav","foot1.ogg","foot2.ogg","door.ogg","creak.ogg","cloth.ogg","latch.ogg","metal.ogg","glass.ogg","growl.wav","roar.wav","breath.ogg","scream1.ogg","scream2.ogg","slime.ogg","water.ogg","alarm.ogg","ominous.ogg","wind.ogg"];
 const paths=Object.fromEntries(files.map(f=>[f.split('.')[0],'audio/'+f]));
 const buffers=new Map(), raw=new Map(), failed=new Set();
+let choir=null,choirGain=null;
 let loading=false,ctx=null,fxBus=null,musicBus=null,ambBus=null,comp=null,verb=null,wet=null,bgm=null,wind=null,scene=null,deathPending=null,deathTimer=null,quietTimer=null,lastMix=-1;
 const voices=new Set(),timers=new Set();
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
@@ -48,16 +49,30 @@ function setup(){
 }
 function stopVoice(n){try{n.stop()}catch{}}
 function cancelCues(){for(const n of voices)stopVoice(n);voices.clear();for(const t of timers)clearTimeout(t);timers.clear()}
-function stopLoops(){for(const n of [bgm,wind])if(n)stopVoice(n);bgm=wind=null;}
+function stopLoops(){if(choir){stopVoice(choir);choir=null;}for(const n of [bgm,wind])if(n)stopVoice(n);bgm=wind=null;}
 function clearDeath(){clearTimeout(deathTimer);clearTimeout(quietTimer);deathTimer=quietTimer=null;deathPending=null;}
 function later(fn,ms){const t=setTimeout(()=>{timers.delete(t);fn()},ms);timers.add(t);return t}
 function loop(key,bus){
  const b=buffers.get(key);if(!b||!ctx||!bus)return null;
  const n=ctx.createBufferSource();n.buffer=b;n.loop=true;n.connect(bus);n.start();return n;
 }
+// Original procedural vocal-formant drone: no external recording.
+function vocalBuffer(){
+ const sr=ctx.sampleRate,L=sr*12,b=ctx.createBuffer(2,L,sr);
+ for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<L;i++){
+ const t=i/sr;let v=0;
+ for(const [f,a] of [[165,.65],[174,.25],[220,.12]]){
+ const phase=2*Math.PI*f*t+0.65*Math.sin(2*Math.PI*5*t+ch*.8)+.4*Math.sin(2*Math.PI*t/6);
+ for(let h=1;h<=18;h++){const hz=f*h;const w=(.25*Math.exp(-(((hz-350)/180)**2))+.42*Math.exp(-(((hz-850)/290)**2))+.12*Math.exp(-(((hz-2500)/480)**2)))/Math.sqrt(h);v+=a*w*Math.sin(h*phase+ch*.13*h);}
+ }
+ d[i]=v*.22*(.55+.45*Math.sin(Math.PI*t/12)**2)*Math.min(1,t*4,(12-t)*4);
+ }}
+ return b;
+}
 function ensureLoops(){
  if(!ctx||!running()||!S?.running||scene==='end')return;
  if(!bgm)bgm=loop('ominous',musicBus);
+ if(!choir){try{if(!buffers.has('originalChoir'))buffers.set('originalChoir',vocalBuffer());choirGain=ctx.createGain();choirGain.gain.value=.75;choirGain.connect(musicBus);choir=loop('originalChoir',choirGain);}catch{}}
  if(!wind)wind=loop('wind',ambBus);
  if(bed)ramp(bed.gain,bgm?.09:.32,.8);
 }
@@ -70,6 +85,7 @@ function mix(force=false){
  // Low continuous pressure; later days and close threats add tension.
  ramp(musicBus.gain,paused?.015:(.075+S.day*.023+danger*.017)*(room?.83:1),.55);
  ramp(ambBus.gain,paused?.018:room?.10:.067,.6);
+ if(choirGain)ramp(choirGain.gain,1.8+danger*.22,.8);
  if(bgm)ramp(bgm.playbackRate,.86+S.day*.025+danger*.017,1.2);
 }
 function sample(key,opt={}){
@@ -188,10 +204,15 @@ const oldSelect=select;select=function(c){
  if(active&&live()&&previous!==c){sample('switch',{gain:.35,rate:1.12,length:.22,reverb:.04});const m=here(c);if(m)cue(m.id);}
 };
 const oldRoom=goRoom;goRoom=function(inspect=false){oldRoom(inspect);if(live())sample('latch',{gain:.27,rate:1.1,length:.45,reverb:.1});mix(true)};
+function motor(){
+ if(!ctx||!running())return;
+ const t=ctx.currentTime,g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.10,t+.12);g.gain.setValueAtTime(.10,t+.66);g.gain.linearRampToValueAtTime(0,t+.86);g.connect(fxBus);
+ for(const [type,f] of [['sawtooth',56],['triangle',112],['sine',330]]){const o=ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f*.65,t);o.frequency.exponentialRampToValueAtTime(f*1.3,t+.18);o.frequency.exponentialRampToValueAtTime(f*.65,t+.85);o.connect(g);voices.add(o);o.onended=()=>{voices.delete(o);o.disconnect()};o.start(t);o.stop(t+.87);}
+}
 const oldAct=act;act=function(kind){
  const valid=live()&&S.view==='cam'&&S.cool<=S.t&&S.event?.id!==3;
  if(valid){
-  if(kind==='door'){sample('door',{gain:.83,rate:.64,cut:3600,length:1.15,reverb:.37});sample('metal',{at:.21,gain:.68,rate:.57,cut:2300,length:.65,reverb:.32})}
+  if(kind==='door'){motor();sample('door',{gain:.58,rate:.64,cut:3600,length:1.15,reverb:.37});sample('metal',{at:.83,gain:.95,rate:.48,cut:2300,length:.65,reverb:.32});sample('latch',{at:1.02,gain:.45,rate:.65,length:.4,reverb:.2})}
   if(kind==='light'){sample('switch',{gain:.50,rate:1.05,length:.27,reverb:.08});sample('latch',{at:.05,gain:.25,rate:1.3,length:.3,reverb:.08})}
   if(kind==='alarm'){sample('alarm',{gain:.62,rate:.92,length:1.75,cut:4300,reverb:.22})}
  }
@@ -223,6 +244,8 @@ function syncDeath(id,full=false){
  const special=[1,5,8].includes(id);
  const timeScale=full?1:special?.48:1;
  const n=playRecipe(attacks[id],{attack:true,level:.90,timeScale,pan:0});
+ // Existing creature screams, transformed into contrasting high/low registers.
+ if(!attacks[id].some(x=>x[0].startsWith('scream')))sample(id%2?'scream2':'scream1',{at:(special?2.05:.55)*timeScale,rate:id%2?1.18:.76,gain:.40,cut:5900,length:.85,reverb:.23});
  if(!n)oldEffect(id,true);
  // Quiet after the impact and tail; no sound leaks into a retry.
  clearTimeout(endTimer);clearTimeout(quietTimer);

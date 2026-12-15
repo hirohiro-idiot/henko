@@ -7,7 +7,11 @@ const slot=document.createElement('div');slot.id='bh-event-slot';slot.append(ale
 const controls=document.createElement('div');controls.id='bh-scroll-controls';
 const header=game.querySelector('.top'),status=game.querySelector('.statusbar');
 if(!header||!status)return;
-game.prepend(pin);pin.append(header,status,slot,shell);
+game.prepend(pin);pin.append(header,status,shell);status.append(slot);
+const eventButton=$('eventreturn');
+eventButton.textContent='';eventButton.setAttribute('aria-label','突発事象発生：監視室へ');
+eventButton.title='突発事象発生：監視室へ';
+$('eventnotice').hidden=true;
 game.append(controls);
 const consolePanel=$('console');
 const settings=document.createElement('details');settings.id='bh-settings';
@@ -94,6 +98,33 @@ html:has(#game[data-view="cam"]:not([hidden])),body:has(#game[data-view="cam"]:n
 #game[data-view="cam"] #console .action b i{font-size:13px}
 #game[data-view="cam"] #console .action span{line-height:1.15}
 }
+/* Large-screen priority: use the full available image width on portrait phones. */
+#game[data-view="cam"]{padding-left:5px;padding-right:5px}
+#game[data-view="cam"] #bh-fixed-top .statusbar{min-height:32px;padding:0 3px 0 6px;gap:4px}
+#game[data-view="cam"] #bh-event-slot{display:grid;place-items:center;position:relative;overflow:visible;width:38px;height:32px;min-height:32px;flex:0 0 38px;margin:0 0 0 auto}
+#game[data-view="cam"] #bh-event-slot:has(#eventalert[hidden])::before{content:'';display:block;width:12px;height:12px;padding:0;border-radius:50%;border:1px solid #664740;background:#352220;box-shadow:inset 0 1px 3px #000}
+#game[data-view="cam"] #eventalert:not([hidden]){position:absolute;inset:0;display:block;width:100%;height:100%;padding:0;margin:0;border:0;background:none}
+#game[data-view="cam"] #eventreturn{display:grid;place-items:center;width:100%;height:100%;min-height:0;max-height:none;padding:0;border:0;background:transparent;box-shadow:none}
+#game[data-view="cam"] #eventreturn::before{content:'';display:block;width:15px;height:15px;border:1px solid #ffb9a4;border-radius:50%;background:#f94732;box-shadow:0 0 5px #ff4b36,0 0 12px #f22b20,inset 0 1px 2px #ffd3be;animation:bhEventLamp 1.25s ease-in-out infinite alternate}
+@keyframes bhEventLamp{to{box-shadow:0 0 3px #ff4b36,0 0 6px #f22b20,inset 0 1px 2px #ffd3be}}
+#game[data-view="cam"] #monitorShell{padding:4px 5px 5px}
+#game[data-view="cam"] #monitorShell::before,#game[data-view="cam"] #monitorShell::after{display:none}
+#game[data-view="cam"] #monitorShell .bezel-label{padding:0 2px 3px}
+#game[data-view="cam"] #stage{width:min(100%,var(--bh-monitor-w,100%));height:auto!important;aspect-ratio:4/3}
+#game[data-view="cam"] #console .channel-label{padding:4px 2px 2px}
+#game[data-view="cam"] #cams .cam{display:grid;grid-template-columns:minmax(0,1fr) minmax(43px,.9fr);align-items:center;gap:3px;padding:2px;min-height:44px;min-width:0;overflow:hidden}
+#game[data-view="cam"] #cams .cam .feed{width:100%;height:auto;aspect-ratio:4/3;border-width:1px}
+#game[data-view="cam"] #cams .cam .caption{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:17px auto;align-items:center;gap:1px;padding:0;min-width:0;min-height:0}
+#game[data-view="cam"] #cams .cam .caption b{height:17px;min-width:0;font-size:11px;line-height:1}
+#game[data-view="cam"] #cams .cam .caption span{grid-column:1/-1;grid-row:2;font-size:9px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+#game[data-view="cam"] #cams .cam .caption i{grid-column:2;grid-row:1;font-size:8px;margin:0}
+@media(max-width:700px){
+#game[data-view="cam"] #cams{grid-template-columns:repeat(3,minmax(0,1fr))}
+#game[data-view="cam"] #cams .cam .feed{max-width:66px}
+}
+@media(min-width:701px){
+#game[data-view="cam"] #cams .cam .feed{max-width:88px}
+}
 `;document.head.append(style);
 const stage=$('stage');
 const heightWithMargin=el=>{const c=getComputedStyle(el);return el.offsetHeight+(parseFloat(c.marginTop)||0)+(parseFloat(c.marginBottom)||0);};
@@ -102,11 +133,16 @@ function fitMonitor(){
   if(game.hidden||game.dataset.view!=='cam'||!game.clientHeight)return;
   const gc=getComputedStyle(game);
   const contentH=game.clientHeight-(parseFloat(gc.paddingTop)||0)-(parseFloat(gc.paddingBottom)||0);
-  const chrome=heightWithMargin(header)+heightWithMargin(status)+heightWithMargin(slot)+Math.max(0,shell.offsetHeight-stage.offsetHeight);
+  // Event lamp is inside status, so its height must not be counted twice.
+  const chrome=heightWithMargin(header)+heightWithMargin(status)+Math.max(0,shell.offsetHeight-stage.offsetHeight);
   const required=heightWithMargin(consolePanel);
-  // Include the closed settings tab when there is room; never resize the monitor when it opens.
-  const settingsH=heightWithMargin(settingsTab)+4;
-  const maxH=Math.max(112,contentH-chrome-required-(contentH>=520?settingsH:0)-8);
+  const portrait=matchMedia('(max-width:700px) and (orientation:portrait)').matches;
+  // Prioritize the full-width image on portrait phones. Always keep the action row
+  // accessible; on very short displays only the lower camera/settings panel scrolls.
+  const actions=consolePanel.querySelector('.actions'),head=consolePanel.querySelector('.consolehead');
+  const actionBudget=heightWithMargin(actions)+heightWithMargin(head)+18;
+  const budget=portrait?actionBudget:required;
+  const maxH=Math.max(100,contentH-chrome-budget-4);
   const w=Math.floor(maxH*4/3)+'px';
   if(game.style.getPropertyValue('--bh-monitor-w')!==w)game.style.setProperty('--bh-monitor-w',w);
 }
@@ -118,7 +154,7 @@ if(typeof ResizeObserver==='function'){
 window.addEventListener('resize',scheduleFit,{passive:true});
 window.addEventListener('orientationchange',scheduleFit,{passive:true});
 let lastView=null;
-const baseRender=render;render=function(){baseRender();if(!S?.running)return;const next=S.view;if(next!==lastView){settings.open=false; if(next==='cam'){consolePanel.after(settings);}else{ $('eventpanel').after(settings); }controls.scrollTop=0;lastView=next;fitMonitor();scheduleFit();}};
+const baseRender=render;render=function(){baseRender();if(!S?.running)return;const next=S.view;if(next==='cam'&&S.event){const max=Math.max(-1,...S.active.map(x=>x.stage));$('risk').textContent=max>=3?'侵入直前':max===2?'危険':max===1?'接近':'正常';$('risk').className=max>=2?'warn':'';}if(next!==lastView){settings.open=false; if(next==='cam'){consolePanel.after(settings);}else{ $('eventpanel').after(settings); }controls.scrollTop=0;lastView=next;fitMonitor();scheduleFit();}};
 const baseEvent=renderEvent;renderEvent=function(e){baseEvent(e);const wrap=$('eventart')?.parentElement;if(wrap)wrap.classList.toggle('bh-original-window',e.id===1&&e.bad);};
 const baseFinish=finish;finish=function(k,id=null,why=''){if(!S?.running)return;$('end').dataset.entity=id===null?'':String(id);baseFinish(k,id,why);};
 })();

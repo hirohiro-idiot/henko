@@ -20,6 +20,8 @@ const style=document.createElement('style');style.textContent=`
 .story-pages{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:16px 0 8px}.story-pages button{flex:1;min-width:100px}.story-count{font:12px ui-monospace,monospace;letter-spacing:.12em;color:#d5ae6c;min-width:60px;text-align:center}
 #daybreak #daytext,#end:not(.attack) #endtext{white-space:pre-line;line-height:1.95;min-height:5em;overflow-wrap:anywhere}
 .story-frame.story-document .endart{animation:none!important;filter:none!important;transform:none!important;background-size:contain!important}
+#end.end:not(.attack) .story-frame.story-ending-art .endart{background-size:cover!important;filter:none!important;transform:none!important;animation:none!important}
+#end .story-frame.story-ending-art:after{background:linear-gradient(0deg,#0002,transparent 28%)}
 @media(max-width:480px){.story-pages{gap:6px}.story-pages button{min-width:88px;font-size:13px}}
 `;document.head.append(style);
 let active=null,score=null,scoreTimer=null;
@@ -31,9 +33,14 @@ function startScore(mode){stopScore();if(!sound||!audio||!master||document.hidde
  let bar=0;function play(){if(score!==q)return;const t=ctx.currentTime+.03,notes=chords[bar++%chords.length];notes.forEach((hz,i)=>{const n=ctx.createOscillator(),a=ctx.createGain();n.type=i===0?'sine':'triangle';n.frequency.value=hz;n.detune.value=i===2?-5:0;a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(i===0?.16:.045,t+1.2);a.gain.setValueAtTime(i===0?.16:.045,t+3.6);a.gain.linearRampToValueAtTime(0,t+5.5);n.connect(a).connect(g);q.nodes.add(n);n.onended=()=>{q.nodes.delete(n);n.disconnect();a.disconnect()};n.start(t);n.stop(t+5.6)});}
  play();scoreTimer=setInterval(play,4300);
  }catch{stopScore()}}
-function reset(){stopScore();if(active){const old=active;old.nav.hidden=true;old.main.hidden=false;old.frame?.classList.remove('story-document');active=null}}
+function reset(){stopScore();if(active){const old=active;old.nav.hidden=true;old.main.hidden=false;old.frame?.classList.remove('story-document','story-ending-art');active=null}}
 function navFor(kind){let nav=$(kind+'StoryNav');if(nav)return nav;nav=document.createElement('div');nav.id=kind+'StoryNav';nav.className='story-pages';const prev=document.createElement('button'),next=document.createElement('button'),count=document.createElement('span');prev.type=next.type='button';prev.textContent='← 前の記録';next.textContent='次の記録 →';next.className='primary';count.className='story-count';count.setAttribute('aria-live','polite');nav.append(prev,count,next);$(kind==='day'?'daytext':'endtext').after(nav);prev.onclick=()=>advance(-1);next.onclick=()=>advance(1);return nav}
-function renderPage(){const q=active;if(!q)return;const [heading,key,body]=q.pages[q.i];$(q.prefix+'title').textContent=heading;$(q.prefix+'text').textContent=body;$(q.prefix+'code').textContent=q.code+' / '+String(q.i+1).padStart(2,'0');const art=$(q.prefix+'art'),doc=evidence(key);art.style.backgroundImage=doc||bg(A[key]?key:'room');q.frame?.classList.toggle('story-document',!!doc);const [prev,count,next]=q.nav.children;prev.disabled=q.i===0;count.textContent=(q.i+1)+' / '+q.pages.length;next.hidden=q.i===q.pages.length-1;q.main.hidden=q.i!==q.pages.length-1;}
+function renderPage(){const q=active;if(!q)return;const [heading,key,body]=q.pages[q.i];$(q.prefix+'title').textContent=heading;$(q.prefix+'text').textContent=body;$(q.prefix+'code').textContent=q.code+' / '+String(q.i+1).padStart(2,'0');const art=$(q.prefix+'art'),doc=evidence(key);
+const artPage={easy:2,normal:0,hard:2,evac:2};
+const dedicated=q.prefix==='end'&&artPage[q.mode]===q.i?window.BHEndingArt?.[q.mode]:null;
+art.style.backgroundImage=dedicated?'url("'+dedicated+'")':doc||bg(A[key]?key:'room');
+q.frame?.classList.toggle('story-document',!!doc&&!dedicated);
+q.frame?.classList.toggle('story-ending-art',!!dedicated);const [prev,count,next]=q.nav.children;prev.disabled=q.i===0;count.textContent=(q.i+1)+' / '+q.pages.length;next.hidden=q.i===q.pages.length-1;q.main.hidden=q.i!==q.pages.length-1;}
 function advance(d){if(!active)return;const q=active;q.i=Math.max(0,Math.min(q.pages.length-1,q.i+d));renderPage();window.scrollTo(0,0)}
 function open(prefix,pages,code,mode){reset();const nav=navFor(prefix);nav.hidden=false;active={prefix,pages,code,nav,i:0,main:$(prefix==='day'?'nextday':'retry'),frame:$(prefix+'art').parentElement,mode};renderPage();startScore(mode)}
 const originalShow=show;show=function(k){reset();originalShow(k)};
